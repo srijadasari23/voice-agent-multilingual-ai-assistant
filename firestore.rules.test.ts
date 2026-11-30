@@ -1,0 +1,103 @@
+/**
+ * Security Rules Specification Verification Harness (Dirty Dozen Payloads)
+ * Reference test suite documenting expected PERMISSION_DENIED invariants for firestore.rules.
+ */
+
+export const DIRTY_DOZEN_PAYLOADS = [
+  {
+    name: '1. Unauthenticated Sale Creation',
+    auth: null,
+    operation: 'create',
+    path: 'sales/sale_unauth_1',
+    data: { id: 'sale_unauth_1', amount: 2500 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Unverified Email Spoof',
+    auth: { uid: 'user_a', token: { email_verified: false } },
+    operation: 'create',
+    path: 'businesses/biz_a',
+    data: { id: 'biz_a', ownerId: 'user_a', userId: 'user_a', name: 'Test Store' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Cross-Tenant Ownership Spoof',
+    auth: { uid: 'user_b', token: { email_verified: true } },
+    operation: 'create',
+    path: 'sales/sale_spoof_1',
+    data: { id: 'sale_spoof_1', businessId: 'biz_owned_by_a', userId: 'user_b', amount: 100 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Shadow Field Injection',
+    auth: { uid: 'user_a', token: { email_verified: true } },
+    operation: 'create',
+    path: 'sales/sale_shadow_1',
+    data: { id: 'sale_shadow_1', businessId: 'biz_a', userId: 'user_a', amount: 100, isAdmin: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Negative Sale Amount',
+    auth: { uid: 'user_a', token: { email_verified: true } },
+    operation: 'create',
+    path: 'sales/sale_neg_1',
+    data: { id: 'sale_neg_1', businessId: 'biz_a', userId: 'user_a', amount: -500 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Negative Product Stock',
+    auth: { uid: 'user_a', token: { email_verified: true } },
+    operation: 'update',
+    path: 'products/prod_1',
+    data: { quantity: -10 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. PII Cross-User Read on Users & Customers',
+    auth: { uid: 'user_b', token: { email_verified: true } },
+    operation: 'get',
+    path: 'customers/cust_owned_by_a',
+    data: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Blanket List Query Without Owner Filter',
+    auth: { uid: 'user_b', token: { email_verified: true } },
+    operation: 'list',
+    path: 'sales',
+    data: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Client Timestamp Forgery',
+    auth: { uid: 'user_a', token: { email_verified: true } },
+    operation: 'create',
+    path: 'sales/sale_ts_1',
+    data: { id: 'sale_ts_1', createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Immutable Field Mutation on Update',
+    auth: { uid: 'user_a', token: { email_verified: true } },
+    operation: 'update',
+    path: 'sales/sale_1',
+    data: { businessId: 'other_biz', userId: 'other_user' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Path ID Poisoning',
+    auth: { uid: 'user_a', token: { email_verified: true } },
+    operation: 'create',
+    path: 'products/invalid$id!../admin',
+    data: { id: 'invalid$id!../admin', name: 'Rice' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Idempotency Key Overwrite',
+    auth: { uid: 'user_a', token: { email_verified: true } },
+    operation: 'update',
+    path: 'idempotency_keys/key_1',
+    data: { actionType: 'replay' },
+    expected: 'PERMISSION_DENIED',
+  },
+];

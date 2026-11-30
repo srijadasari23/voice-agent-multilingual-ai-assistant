@@ -1,0 +1,6 @@
+{
+  "name": "VOICE AGENT",
+  "description": "Multilingual AI voice-first digital business assistant for small businesses in India supporting Telugu, Hindi, and English.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

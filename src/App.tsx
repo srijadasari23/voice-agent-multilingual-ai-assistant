@@ -123,8 +123,10 @@ function AppShell() {
     business: activeBusiness,
     language,
     voiceEnabled,
+    sales,
     customers,
     products,
+    reminders,
     snapshotContext,
   });
 
@@ -349,6 +351,15 @@ function AppShell() {
               products={products}
               onNavigate={setRoute}
               voiceState={voice.voiceState}
+              connectionState={voice.connectionState}
+              statusMessage={voice.statusMessage}
+              micAvailable={voice.micAvailable}
+              isMuted={voice.isMuted}
+              voiceName={voice.voiceName}
+              volume={voice.volume}
+              onChangeVolume={voice.setVolume}
+              onToggleMute={voice.toggleMute}
+              onRetryConnection={() => void voice.retryConnection()}
               language={language}
               onChangeLanguage={handleChangeLanguage}
               voiceEnabled={voiceEnabled}
@@ -362,9 +373,9 @@ function AppShell() {
               pendingConfirmation={voice.pendingConfirmation}
               pendingReminderDraft={voice.pendingReminderDraft}
               conversationLogs={conversationLogs}
-              onStartListening={voice.startListening}
+              onStartListening={() => void voice.startListening()}
               onStopListening={voice.stopListening}
-              onSubmitText={voice.processManualCommand}
+              onSubmitText={(t) => void voice.processManualCommand(t)}
               onConfirm={() => void voice.confirmPendingAction()}
               onCancel={() => void voice.cancelPendingAction()}
               onSubmitReminderTime={(t) => void voice.submitReminderWithTime(t)}
@@ -375,6 +386,15 @@ function AppShell() {
           {effectiveRoute === 'voice-workspace' && (
             <VoiceWorkspacePage
               voiceState={voice.voiceState}
+              connectionState={voice.connectionState}
+              statusMessage={voice.statusMessage}
+              micAvailable={voice.micAvailable}
+              isMuted={voice.isMuted}
+              voiceName={voice.voiceName}
+              volume={voice.volume}
+              onChangeVolume={voice.setVolume}
+              onToggleMute={voice.toggleMute}
+              onRetryConnection={() => void voice.retryConnection()}
               language={language}
               onChangeLanguage={handleChangeLanguage}
               voiceEnabled={voiceEnabled}
@@ -388,9 +408,9 @@ function AppShell() {
               pendingConfirmation={voice.pendingConfirmation}
               pendingReminderDraft={voice.pendingReminderDraft}
               conversationLogs={conversationLogs}
-              onStartListening={voice.startListening}
+              onStartListening={() => void voice.startListening()}
               onStopListening={voice.stopListening}
-              onSubmitText={voice.processManualCommand}
+              onSubmitText={(t) => void voice.processManualCommand(t)}
               onConfirm={() => void voice.confirmPendingAction()}
               onCancel={() => void voice.cancelPendingAction()}
               onSubmitReminderTime={(t) => void voice.submitReminderWithTime(t)}
@@ -423,7 +443,7 @@ function AppShell() {
               language={language}
               metrics={metrics}
               customers={customers}
-              onSpeakReport={voice.speak}
+              onSpeakReport={(text, lang) => void voice.speak(text, lang, true)}
             />
           )}
 
@@ -446,9 +466,13 @@ function AppShell() {
               businesses={businesses}
               language={language}
               voiceEnabled={voiceEnabled}
+              voiceName={voice.voiceName}
+              volume={voice.volume}
+              onChangeVoiceName={voice.setVoiceName}
+              onChangeVolume={voice.setVolume}
               onChangeLanguage={handleChangeLanguage}
               onToggleVoice={handleToggleVoice}
-              onTestVoice={voice.speak}
+              onTestVoice={(text, lang, force) => void voice.speak(text, lang, force)}
               onSwitchBusiness={handleSwitchBusiness}
               onOpenCreateBusiness={() => setCreatingBusiness(true)}
             />

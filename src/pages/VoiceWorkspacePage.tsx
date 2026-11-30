@@ -2,7 +2,9 @@ import React from 'react';
 import { Globe, MessageSquareText, Mic } from 'lucide-react';
 import type {
   ConversationLog,
+  GeminiVoiceName,
   Language,
+  LiveConnectionState,
   PendingVoiceConfirmation,
   VoiceState,
 } from '../types/business';
@@ -11,6 +13,15 @@ import { VoiceAssistantPanel } from '../components/VoiceAssistantPanel';
 
 interface VoiceWorkspacePageProps {
   voiceState: VoiceState;
+  connectionState: LiveConnectionState;
+  statusMessage: string;
+  micAvailable: boolean;
+  isMuted: boolean;
+  voiceName: GeminiVoiceName;
+  volume: number;
+  onChangeVolume: (val: number) => void;
+  onToggleMute: () => void;
+  onRetryConnection: () => void;
   language: Language;
   onChangeLanguage: (lang: Language) => void;
   voiceEnabled: boolean;
@@ -108,7 +119,7 @@ export const VoiceWorkspacePage: React.FC<VoiceWorkspacePageProps> = (props) => 
             </h3>
           </div>
           <p className="text-xs text-[#5C5F58] leading-relaxed">
-            Browser security restricts always-on background wake-word listening. Tap <strong>Start Listening</strong> when ready to speak. If your browser does not support Web Speech Recognition, type any command in the input bar—Gemini NLU and spoken Text-to-Speech responses work across all browsers.
+            Browser security restricts background microphone access before you interact. Tap <strong>Start Conversation</strong> when ready to talk—your voice streams in real time to Gemini Live, and replies play directly through your speakers. If microphone access is unavailable, type in the input bar to receive spoken AI responses.
           </p>
           <div className="flex items-center gap-2 text-xs text-[#315C46] pt-1">
             <MessageSquareText className="w-4 h-4 shrink-0" />

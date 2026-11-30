@@ -17,11 +17,22 @@ export type VoiceState =
   | 'IDLE'
   | 'LISTENING'
   | 'PROCESSING'
+  | 'ASSISTANT_SPEAKING'
+  | 'INTERRUPTED'
   | 'CONFIRMATION'
   | 'CLARIFICATION'
   | 'EXECUTING'
   | 'SUCCESS'
   | 'ERROR';
+
+export type LiveConnectionState =
+  | 'disconnected'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'fallback';
+
+export type GeminiVoiceName = 'Zephyr' | 'Kore' | 'Puck' | 'Charon' | 'Fenrir';
 
 export type DataSource = 'voice' | 'manual' | 'demo';
 
@@ -214,4 +225,6 @@ export interface PendingVoiceConfirmation {
   originalTranscript: string;
   parsed: ParsedVoiceIntent;
   assistantLogId?: string;
+  liveCallId?: string;
+  sourceMode?: 'live' | 'text';
 }

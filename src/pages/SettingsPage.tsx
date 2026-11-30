@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Building2, Check, Globe, Plus, Volume2 } from 'lucide-react';
-import type { Business, Language, UserProfile } from '../types/business';
+import type { Business, GeminiVoiceName, Language, UserProfile } from '../types/business';
 import {
   seedDemoDataForBusiness,
   updateBusinessProfile,
@@ -10,15 +10,27 @@ import { LANGUAGE_LABELS } from '../lib/translations';
 import { useToast } from '../components/ToastProvider';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
+const VOICE_OPTIONS: Array<{ name: GeminiVoiceName; style: string }> = [
+  { name: 'Zephyr', style: 'Bright & clear' },
+  { name: 'Kore', style: 'Warm & steady' },
+  { name: 'Puck', style: 'Upbeat & friendly' },
+  { name: 'Charon', style: 'Calm & grounded' },
+  { name: 'Fenrir', style: 'Crisp & direct' },
+];
+
 interface SettingsPageProps {
   profile: UserProfile;
   business: Business;
   businesses: Business[];
   language: Language;
   voiceEnabled: boolean;
+  voiceName: GeminiVoiceName;
+  volume: number;
+  onChangeVoiceName: (name: GeminiVoiceName) => void;
+  onChangeVolume: (val: number) => void;
   onChangeLanguage: (lang: Language) => void;
   onToggleVoice: () => void;
-  onTestVoice: (text: string, lang: Language) => void;
+  onTestVoice: (text: string, lang?: Language, force?: boolean) => void;
   onSwitchBusiness: (businessId: string) => void;
   onOpenCreateBusiness: () => void;
 }
@@ -29,6 +41,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   businesses,
   language,
   voiceEnabled,
+  voiceName,
+  volume,
+  onChangeVoiceName,
+  onChangeVolume,
   onChangeLanguage,
   onToggleVoice,
   onTestVoice,
@@ -147,7 +163,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     : language === 'hi'
                       ? 'नमस्ते! वॉइस एजेंट हिंदी में आपकी सहायता के लिए तैयार है।'
                       : 'Hello! VOICE AGENT is ready to assist your business.',
-                  language
+                  language,
+                  true
                 )
               }
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#EAE5DA] bg-white text-xs font-medium text-[#292B27] hover:bg-[#FAF8F2] cursor-pointer"
@@ -155,6 +172,55 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <Volume2 className="w-3.5 h-3.5 text-[#315C46]" />
               Test Voice
             </button>
+          </div>
+        </div>
+
+        {/* Assistant Speaker Voice & Volume */}
+        <div className="pt-3 border-t border-[#EAE5DA] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium text-[#292B27]">Assistant Voice &amp; Volume</p>
+              <p className="text-xs text-[#6F726B]">
+                Choose the real-time Gemini Live voice and playback volume
+              </p>
+            </div>
+            <div className="flex items-center gap-2 min-w-[180px]">
+              <Volume2 className="w-4 h-4 text-[#315C46]" />
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={volume}
+                onChange={(e) => onChangeVolume(Number(e.target.value))}
+                aria-label="Speaker volume"
+                className="flex-1 accent-[#315C46] cursor-pointer"
+              />
+              <span className="text-xs font-mono-tabular text-[#5C5F58] w-9 text-right">
+                {Math.round(volume * 100)}%
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {VOICE_OPTIONS.map((v) => {
+              const selected = voiceName === v.name;
+              return (
+                <button
+                  key={v.name}
+                  type="button"
+                  onClick={() => onChangeVoiceName(v.name)}
+                  className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-[#315C46] bg-[#E6EFE6]/70 text-[#292B27]'
+                      : 'border-[#EAE5DA] bg-[#FAF8F2] text-[#5C5F58] hover:border-[#315C46]/40'
+                  }`}
+                >
+                  <p className="text-xs font-semibold">{v.name}</p>
+                  <p className="text-[10px] text-[#6F726B] mt-0.5">{v.style}</p>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

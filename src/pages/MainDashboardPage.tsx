@@ -11,8 +11,10 @@ import {
 import type {
   ConversationLog,
   CreditTransaction,
+  GeminiVoiceName,
   InventoryTransaction,
   Language,
+  LiveConnectionState,
   PageRoute,
   PendingVoiceConfirmation,
   Product,
@@ -66,6 +68,15 @@ interface MainDashboardPageProps {
   onNavigate: (route: PageRoute) => void;
   // Voice assistant props
   voiceState: VoiceState;
+  connectionState: LiveConnectionState;
+  statusMessage: string;
+  micAvailable: boolean;
+  isMuted: boolean;
+  voiceName: GeminiVoiceName;
+  volume: number;
+  onChangeVolume: (val: number) => void;
+  onToggleMute: () => void;
+  onRetryConnection: () => void;
   language: Language;
   onChangeLanguage: (lang: Language) => void;
   voiceEnabled: boolean;

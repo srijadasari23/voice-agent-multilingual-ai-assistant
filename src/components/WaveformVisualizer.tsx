@@ -12,7 +12,9 @@ export const WaveformVisualizer: React.FC<WaveformVisualizerProps> = ({
   state,
   isSpeaking,
 }) => {
-  const isActive = state === 'LISTENING' || state === 'PROCESSING' || isSpeaking;
+  const isListening = state === 'LISTENING';
+  const isAssistantSpeaking = state === 'ASSISTANT_SPEAKING' || isSpeaking;
+  const isProcessing = state === 'PROCESSING' || state === 'EXECUTING';
 
   return (
     <div
@@ -21,23 +23,25 @@ export const WaveformVisualizer: React.FC<WaveformVisualizerProps> = ({
     >
       {levels.map((level, idx) => {
         const barHeight =
-          state === 'LISTENING'
-            ? Math.max(20, Math.round(level * 100))
-            : state === 'PROCESSING' || isSpeaking
-              ? 35 + ((idx * 19) % 55)
-              : 18;
-        const barColor =
-          state === 'LISTENING'
-            ? 'bg-[#315C46]'
-            : state === 'PROCESSING' || isSpeaking
-              ? 'bg-[#E9A15B]'
+          isListening || isAssistantSpeaking
+            ? Math.max(18, Math.round(level * 100))
+            : isProcessing
+              ? 34 + ((idx * 17) % 44)
+              : 16;
+
+        const barColor = isListening
+          ? 'bg-[#315C46]'
+          : isAssistantSpeaking || isProcessing
+            ? 'bg-[#E9A15B]'
+            : state === 'ERROR'
+              ? 'bg-red-300'
               : 'bg-[#D6D0C2]';
 
         return (
           <span
             key={idx}
-            className={`w-1 rounded-full transition-all duration-150 ${barColor} ${
-              isActive && state !== 'LISTENING' ? 'voice-bar' : ''
+            className={`w-1 rounded-full transition-all duration-100 ${barColor} ${
+              isProcessing ? 'voice-bar' : ''
             }`}
             style={{
               height: `${barHeight}%`,

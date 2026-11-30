@@ -6,16 +6,21 @@ import {
   Loader2,
   Mic,
   MicOff,
+  RefreshCw,
   Send,
   Square,
   Trash2,
   Volume2,
   VolumeX,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
   ConversationLog,
+  GeminiVoiceName,
   Language,
+  LiveConnectionState,
   PendingVoiceConfirmation,
   VoiceState,
 } from '../types/business';
@@ -24,6 +29,15 @@ import { WaveformVisualizer } from './WaveformVisualizer';
 
 interface VoiceAssistantPanelProps {
   voiceState: VoiceState;
+  connectionState: LiveConnectionState;
+  statusMessage: string;
+  micAvailable: boolean;
+  isMuted: boolean;
+  voiceName: GeminiVoiceName;
+  volume: number;
+  onChangeVolume: (val: number) => void;
+  onToggleMute: () => void;
+  onRetryConnection: () => void;
   language: Language;
   onChangeLanguage: (lang: Language) => void;
   voiceEnabled: boolean;
@@ -47,17 +61,36 @@ interface VoiceAssistantPanelProps {
   expanded?: boolean;
 }
 
-const PIPELINE_STEPS: VoiceState[] = [
-  'IDLE',
-  'LISTENING',
-  'PROCESSING',
-  'CONFIRMATION',
-  'EXECUTING',
-  'SUCCESS',
+const DISPLAY_STATES: Array<{ key: 'READY' | 'LISTENING' | 'THINKING' | 'SPEAKING' | 'ERROR'; label: string }> = [
+  { key: 'READY', label: 'READY' },
+  { key: 'LISTENING', label: 'LISTENING' },
+  { key: 'THINKING', label: 'THINKING' },
+  { key: 'SPEAKING', label: 'SPEAKING' },
+  { key: 'ERROR', label: 'ERROR' },
 ];
+
+function mapToDisplayState(
+  voiceState: VoiceState,
+  isSpeaking: boolean
+): 'READY' | 'LISTENING' | 'THINKING' | 'SPEAKING' | 'ERROR' {
+  if (voiceState === 'ERROR') return 'ERROR';
+  if (voiceState === 'ASSISTANT_SPEAKING' || isSpeaking) return 'SPEAKING';
+  if (voiceState === 'PROCESSING' || voiceState === 'EXECUTING') return 'THINKING';
+  if (voiceState === 'LISTENING' || voiceState === 'INTERRUPTED') return 'LISTENING';
+  return 'READY';
+}
 
 export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
   voiceState,
+  connectionState,
+  statusMessage,
+  micAvailable,
+  isMuted,
+  voiceName,
+  volume,
+  onChangeVolume,
+  onToggleMute,
+  onRetryConnection,
   language,
   onChangeLanguage,
   voiceEnabled,
@@ -83,26 +116,83 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
   const [manualText, setManualText] = useState('');
   const [reminderTimeInput, setReminderTimeInput] = useState('09:00');
 
-  const isListening = voiceState === 'LISTENING';
-  const isBusy = voiceState === 'PROCESSING' || voiceState === 'EXECUTING';
+  const isSessionActive =
+    voiceState === 'LISTENING' ||
+    voiceState === 'ASSISTANT_SPEAKING' ||
+    voiceState === 'INTERRUPTED' ||
+    connectionState === 'connected' ||
+    connectionState === 'connecting' ||
+    connectionState === 'reconnecting';
+
+  const isBusy =
+    voiceState === 'PROCESSING' ||
+    voiceState === 'EXECUTING' ||
+    connectionState === 'connecting';
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualText.trim() || isBusy) return;
+    if (!manualText.trim() || voiceState === 'EXECUTING') return;
     onSubmitText(manualText.trim());
     setManualText('');
   };
+
+  const connectionBadge = (() => {
+    switch (connectionState) {
+      case 'connected':
+        return {
+          label: 'Live Connected',
+          cls: 'bg-[#E6EFE6] border-[#315C46]/25 text-[#315C46]',
+          icon: <Wifi className="w-3 h-3" />,
+        };
+      case 'connecting':
+        return {
+          label: 'Connecting...',
+          cls: 'bg-[#FFF9F2] border-[#E9A15B]/45 text-[#9C5714]',
+          icon: <Loader2 className="w-3 h-3 animate-spin" />,
+        };
+      case 'reconnecting':
+        return {
+          label: 'Reconnecting...',
+          cls: 'bg-[#FFF9F2] border-[#E9A15B] text-[#9C5714]',
+          icon: <RefreshCw className="w-3 h-3 animate-spin" />,
+        };
+      case 'fallback':
+        return {
+          label: 'Text / Fallback',
+          cls: 'bg-[#FAF8F2] border-[#EAE5DA] text-[#5C5F58]',
+          icon: <WifiOff className="w-3 h-3" />,
+        };
+      default:
+        return {
+          label: 'Ready',
+          cls: 'bg-[#FAF8F2] border-[#EAE5DA] text-[#5C5F58]',
+          icon: <Mic className="w-3 h-3" />,
+        };
+    }
+  })();
 
   return (
     <div className="bg-white border border-[#EAE5DA] rounded-2xl p-5 sm:p-6 flex flex-col gap-5">
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#292B27]">
-            AI Voice Assistant
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-lg font-bold text-[#292B27]">
+              AI Voice Assistant
+            </h2>
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-medium ${connectionBadge.cls}`}
+            >
+              {connectionBadge.icon}
+              <span>{connectionBadge.label}</span>
+            </span>
+          </div>
           <p className="text-xs text-[#6F726B] mt-0.5">
-            Language: <span className="font-semibold text-[#315C46]">{LANGUAGE_LABELS[language].name} ({LANGUAGE_LABELS[language].native})</span>
+            Language:{' '}
+            <span className="font-semibold text-[#315C46]">
+              {LANGUAGE_LABELS[language].name} ({LANGUAGE_LABELS[language].native})
+            </span>{' '}
+            · Voice: <span className="font-medium text-[#292B27]">{voiceName}</span>
           </p>
         </div>
 
@@ -113,11 +203,11 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
               voiceEnabled
                 ? 'bg-[#E6EFE6] border-[#315C46]/20 text-[#315C46]'
-                : 'bg-[#FAF8F2] border-[#EAE5DA] text-[#6F726B]'
+                : 'bg-[#FFF9F2] border-[#E9A15B] text-[#9C5714]'
             }`}
           >
             {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span>{voiceEnabled ? 'Spoken On' : 'Muted'}</span>
+            <span>{voiceEnabled ? 'Mute Voice' : 'Resume Voice'}</span>
           </button>
 
           <button
@@ -132,33 +222,32 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
         </div>
       </div>
 
-      {/* Pipeline State Bar */}
-      <div className="flex items-center gap-1 overflow-x-auto pb-1" aria-label="Voice assistant state">
-        {PIPELINE_STEPS.map((step, idx) => {
-          const active = voiceState === step;
+      {/* Real-Time Voice State Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="Voice assistant state">
+        {DISPLAY_STATES.map((step) => {
+          const active = mapToDisplayState(voiceState, isSpeaking) === step.key;
           return (
-            <React.Fragment key={step}>
-              <span
-                className={`px-2 py-1 rounded-lg text-[11px] font-mono-tabular font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? step === 'SUCCESS'
-                      ? 'bg-[#315C46] text-white'
-                      : step === 'CONFIRMATION'
-                        ? 'bg-[#E9A15B] text-[#292B27]'
-                        : 'bg-[#E6EFE6] text-[#315C46]'
-                    : 'text-[#8C8F87]'
-                }`}
-              >
-                {step}
-              </span>
-              {idx < PIPELINE_STEPS.length - 1 && (
-                <span className="text-[#D4CFC3] text-xs" aria-hidden="true">
-                  →
-                </span>
-              )}
-            </React.Fragment>
+            <span
+              key={step.key}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-mono-tabular font-medium whitespace-nowrap transition-colors border ${
+                active
+                  ? step.key === 'ERROR'
+                    ? 'bg-red-50 border-red-200 text-red-800'
+                    : step.key === 'SPEAKING' || step.key === 'THINKING'
+                      ? 'bg-[#E9A15B] border-[#E9A15B] text-[#292B27]'
+                      : 'bg-[#315C46] border-[#315C46] text-white'
+                  : 'bg-[#FAF8F2] border-[#EAE5DA] text-[#8C8F87]'
+              }`}
+            >
+              {step.label}
+            </span>
           );
         })}
+        {(voiceState === 'CONFIRMATION' || voiceState === 'CLARIFICATION') && (
+          <span className="px-2 py-1 rounded-lg text-[10px] font-mono-tabular font-medium whitespace-nowrap border bg-[#E9A15B] border-[#E9A15B] text-[#292B27]">
+            {voiceState}
+          </span>
+        )}
       </div>
 
       {/* Language Switcher */}
@@ -179,56 +268,90 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
         ))}
       </div>
 
-      {/* Center Microphone Controls */}
+      {/* Center Microphone & Live Voice Controls */}
       <div className="flex flex-col items-center justify-center py-4 px-4 rounded-2xl bg-[#FAF8F2] border border-[#EAE5DA]">
         <button
           type="button"
-          disabled={isBusy}
-          onClick={isListening ? onStopListening : onStartListening}
-          aria-label={isListening ? 'Stop listening' : 'Start listening'}
+          disabled={voiceState === 'EXECUTING' || connectionState === 'connecting'}
+          onClick={isSessionActive ? onStopListening : onStartListening}
+          aria-label={isSessionActive ? 'Stop listening' : 'Start listening'}
           className={`relative w-20 h-20 rounded-full flex items-center justify-center transition-transform duration-200 cursor-pointer disabled:opacity-50 ${
-            isListening
-              ? 'bg-[#E9A15B] text-[#292B27] scale-105 shadow-lg'
+            isSessionActive
+              ? voiceState === 'ASSISTANT_SPEAKING'
+                ? 'bg-[#E9A15B] text-[#292B27] scale-105 shadow-lg'
+                : 'bg-[#E9A15B] text-[#292B27] scale-105 shadow-lg'
               : isBusy
                 ? 'bg-[#315C46]/80 text-white'
                 : 'bg-[#315C46] text-white hover:bg-[#274A38] hover:scale-105 shadow-md'
           }`}
         >
-          {isListening && (
+          {isSessionActive && !isMuted && (
             <span className="absolute inset-0 rounded-full border-4 border-[#E9A15B]/45 animate-ping" />
           )}
           {isBusy ? (
             <Loader2 className="w-8 h-8 animate-spin" />
-          ) : isListening ? (
+          ) : isSessionActive ? (
             <Square className="w-7 h-7 fill-current" />
-          ) : isSpeechSupported ? (
+          ) : isSpeechSupported && micAvailable ? (
             <Mic className="w-8 h-8" />
           ) : (
             <MicOff className="w-7 h-7" />
           )}
         </button>
 
-        <div className="mt-4 flex items-center gap-2.5">
+        {/* Live Status Pill */}
+        <p className="mt-3 text-xs font-semibold text-[#315C46]" aria-live="polite">
+          {statusMessage}
+        </p>
+
+        {/* Primary Action Buttons */}
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
-            disabled={isListening || isBusy}
+            disabled={isSessionActive || isBusy}
             onClick={onStartListening}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#315C46] text-white text-xs font-medium hover:bg-[#274A38] transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             <Mic className="w-3.5 h-3.5" />
-            Start Listening
+            Start Conversation
           </button>
+
           <button
             type="button"
-            disabled={!isListening}
+            disabled={!isSessionActive}
+            onClick={onToggleMute}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap ${
+              isMuted
+                ? 'border-[#E9A15B] bg-[#FFF9F2] text-[#9C5714]'
+                : 'border-[#EAE5DA] bg-white text-[#292B27] hover:bg-[#FAF8F2]'
+            }`}
+          >
+            {isMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+            {isMuted ? 'Unmute Mic' : 'Mute Mic'}
+          </button>
+
+          <button
+            type="button"
+            disabled={!isSessionActive}
             onClick={onStopListening}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#EAE5DA] bg-white text-[#292B27] text-xs font-medium hover:bg-[#FAF8F2] transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#EAE5DA] bg-white text-[#292B27] text-xs font-medium hover:bg-[#FAF8F2] transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             <Square className="w-3.5 h-3.5" />
-            Stop Listening
+            Stop
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={onRetryConnection}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#315C46]/30 bg-[#E6EFE6] text-[#315C46] text-xs font-medium hover:bg-[#D7E7D7] transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Restart
           </button>
         </div>
 
+        {/* Real Audio Level Visualizer */}
         <div className="w-full mt-4">
           <WaveformVisualizer
             levels={audioLevels}
@@ -237,26 +360,53 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
           />
         </div>
 
-        <p className="mt-2.5 text-[11px] text-[#6F726B] text-center">
-          {isSpeechSupported
-            ? 'Foreground voice capture: tap Start Listening and speak clearly in Telugu, Hindi, or English.'
-            : 'Speech recognition is unavailable in this browser. Type your command below in Telugu, Hindi, or English.'}
+        {/* Speaker Volume Slider */}
+        <div className="w-full mt-3 flex items-center gap-3 px-1">
+          <Volume2 className="w-3.5 h-3.5 text-[#6F726B] shrink-0" />
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={voiceEnabled ? volume : 0}
+            onChange={(e) => onChangeVolume(Number(e.target.value))}
+            aria-label="Assistant speaker volume"
+            className="flex-1 accent-[#315C46] cursor-pointer h-1.5"
+          />
+          <span className="text-[11px] font-mono-tabular text-[#6F726B] w-8 text-right">
+            {Math.round((voiceEnabled ? volume : 0) * 100)}%
+          </span>
+        </div>
+
+        <p className="mt-2 text-[11px] text-[#6F726B] text-center">
+          {isSpeechSupported && micAvailable
+            ? 'Real-time voice conversation in Telugu, Hindi, English, or mixed phrasing. Speak naturally or interrupt anytime.'
+            : 'Microphone unavailable in this browser. Type your command below in Telugu, Hindi, or English.'}
         </p>
       </div>
 
       {/* Live Speech Transcription */}
       {interimTranscript && (
         <div className="rounded-xl border border-[#EAE5DA] bg-[#FAF8F2] px-4 py-3">
-          <p className="text-[11px] font-medium text-[#6F726B]">Live Transcription</p>
+          <p className="text-[11px] font-medium text-[#6F726B]">Live User Transcription</p>
           <p className="mt-1 text-sm text-[#292B27]">{interimTranscript}</p>
         </div>
       )}
 
       {/* Error Display */}
       {errorMessage && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/70 px-4 py-3 text-sm text-red-900">
-          <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-          <p className="leading-snug">{errorMessage}</p>
+        <div className="flex items-start justify-between gap-2.5 rounded-xl border border-red-200 bg-red-50/70 px-4 py-3 text-sm text-red-900">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <p className="leading-snug">{errorMessage}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onRetryConnection}
+            className="shrink-0 text-xs font-semibold text-red-800 hover:underline cursor-pointer"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -264,7 +414,9 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
       {pendingConfirmation && (
         <div className="rounded-2xl border border-[#E9A15B] bg-[#FFF9F2] p-4 space-y-3">
           <div>
-            <p className="text-xs font-semibold text-[#9C5714]">Confirmation Required</p>
+            <p className="text-xs font-semibold text-[#9C5714]">
+              Confirmation Required — Tap Confirm or Say &ldquo;Yes&rdquo;
+            </p>
             <p className="mt-1 text-sm font-medium text-[#292B27]">
               {pendingConfirmation.parsed.confirmationPrompt}
             </p>
@@ -405,7 +557,7 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
         />
         <button
           type="submit"
-          disabled={!manualText.trim() || isBusy}
+          disabled={!manualText.trim() || voiceState === 'EXECUTING'}
           aria-label="Send command"
           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#315C46] text-white text-sm font-medium hover:bg-[#274A38] transition-colors cursor-pointer disabled:opacity-45 shrink-0"
         >
@@ -424,7 +576,7 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
             <button
               key={cmd}
               type="button"
-              disabled={isBusy}
+              disabled={voiceState === 'EXECUTING'}
               onClick={() => onSubmitText(cmd)}
               className="text-left text-xs px-3 py-1.5 rounded-lg border border-[#EAE5DA] bg-[#FAF8F2] text-[#3F423C] hover:border-[#315C46]/40 hover:bg-[#E6EFE6]/50 transition-colors cursor-pointer disabled:opacity-50"
             >
@@ -467,7 +619,8 @@ export const VoiceAssistantPanel: React.FC<VoiceAssistantPanelProps> = ({
                     {entry.role === 'user' ? 'You' : 'VOICE AGENT'}
                   </span>
                   <span>
-                    {LANGUAGE_LABELS[entry.language]?.native || entry.language} · {entry.status.replace('_', ' ')}
+                    {LANGUAGE_LABELS[entry.language]?.native || entry.language} ·{' '}
+                    {entry.status.replace('_', ' ')}
                   </span>
                 </div>
                 <p>{entry.transcript}</p>
